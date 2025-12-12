@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workflow Builder - AI Workflow Engine</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="dashboard-body">
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <div class="logo-icon-small">⚡</div>
+                <span class="brand-name">AI Workflow Engine</span>
+            </div>
+            <div class="nav-menu">
+                <a href="/dashboard" class="nav-link">Dashboard</a>
+                <a href="/workflow" class="nav-link active">Create Workflow</a>
+                <div class="user-menu">
+                    <span class="user-name" id="userName"></span>
+                    <button class="btn-secondary" onclick="logout()">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <main class="dashboard-main">
+        <div class="workflow-container">
+            <div class="workflow-sidebar">
+                <h2>Workflow Configuration</h2>
+                
+                <div class="form-group">
+                    <label>Workflow Name</label>
+                    <input type="text" id="workflowName" placeholder="My Code Review Workflow" value="Code Review Agent">
+                </div>
+                
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="workflowDescription" rows="3" placeholder="Describe your workflow...">Automated code review workflow with quality scoring</textarea>
+                </div>
+                
+                <div class="workflow-template">
+                    <h3>Quick Templates</h3>
+                    <button class="template-btn" onclick="loadTemplate('code-review')">
+                        <span>🔍</span> Code Review Agent
+                    </button>
+                    <button class="template-btn" onclick="loadTemplate('custom')">
+                        <span>⚙️</span> Custom Workflow
+                    </button>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn-primary btn-block" onclick="createWorkflow()">
+                        <span class="btn-text">Create & Save</span>
+                        <span class="btn-icon">💾</span>
+                    </button>
+                    <button class="btn-outline btn-block" onclick="testWorkflow()" id="testBtn" style="display:none;">
+                        <span class="btn-text">Test Workflow</span>
+                        <span class="btn-icon">▶️</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="workflow-main">
+                <div class="workflow-header">
+                    <h1>Workflow Builder</h1>
+                    <p>Design your workflow with nodes, edges, and conditions</p>
+                </div>
+                
+                <div class="workflow-visual">
+                    <div class="workflow-flow" id="workflowFlow">
+                        <!-- Workflow visualization will be rendered here -->
+                    </div>
+                </div>
+                
+                <div class="workflow-config">
+                    <h3>Workflow Graph Configuration</h3>
+                    <div class="config-editor">
+                        <textarea id="graphConfig" rows="20" placeholder="Graph configuration in JSON format..."></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="workflow-results" id="workflowResults" style="display:none;">
+                <h2>Execution Results</h2>
+                <div class="results-header">
+                    <span class="status-badge" id="statusBadge">Running...</span>
+                    <button class="btn-close" onclick="closeResults()">×</button>
+                </div>
+                
+                <div class="results-content" id="resultsContent">
+                    <div class="loading-spinner">Executing workflow...</div>
+                </div>
+                
+                <div class="execution-log">
+                    <h3>Execution Log</h3>
+                    <div id="executionLog" class="log-container"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <script>
+        const token = localStorage.getItem('token');
+        const username = localStorage.getItem('username');
+        
+        if (!token || !username) {
+            window.location.href = '/static/login.html';
+        }
+        
+        document.getElementById('userName').textContent = username;
+        
+        let currentGraphId = null;
+        let ws = null;
+        let lastFinalState = null; // holds last completed workflow state
+        
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            window.location.href = '/static/login.html';
+        }
+        
+        // Template configurations
+        const templates = {
+            'code-review': {
+                name: 'Code Review Agent',
+                description: 'Automated code review workflow with quality scoring',
+                nodes: {
+                    start: { tool: 'extract_functions' },
+                    extract: { tool: 'extract_functions' },
+                    complexity: { tool: 'check_complexity' },
+                    issues: { tool: 'detect_issues' },
+                    suggestions: { tool: 'suggest_improvements' },
+                    quality: { tool: 'calculate_quality' },
+                    end: { tool: null }
+                },
+                edges: {
+                    start: 'extract',
+                    extract: 'complexity',
+                    complexity: 'issues',
+                    issues: 'suggestions',
+                    suggestions: 'quality',
+                    quality: 'end'
+                },
+                conditional_edges: {
+                    quality: {
+                        condition_key: 'quality_score',
+                        condition_value: 70,
+                        operator: '>=',
+                        true_edge: 'end',
+                        false_edge: 'suggestions'
+                    }
+                },
+                loops: {
+                    quality: {
+                        condition_key: 'quality_score',
+                        condition_value: 70,
+                        operator: '>=',
+                        loop_to: 'suggestions'
+                    }
+                }
+            },
+            'custom': {
+                name: 'Custom Workflow',
+                description: 'Build your own custom workflow',
+                nodes: {
+                    start: { tool: null }
+                },
+                edges: {},
+                conditional_edges: {},
+                loops: {}
+            }
+        };
+        
+        function loadTemplate(templateName) {
+            const template = templates[templateName];
+            document.getElementById('workflowName').value = template.name;
+            document.getElementById('workflowDescription').value = template.description;
+            
+            const config = {
+                nodes: template.nodes,
+                edges: template.edges,
+                conditional_edges: template.conditional_edges,
+                loops: template.loops
+            };
+            
+            document.getElementById('graphConfig').value = JSON.stringify(config, null, 2);
+            visualizeWorkflow(config);
+        }
+        
+        function visualizeWorkflow(config) {
+            const flowDiv = document.getElementById('workflowFlow');
+            const nodes = config.nodes || {};
+            const edges = config.edges || {};
+            
+            let html = '<div class="flow-nodes">';
+            
+            for (const [nodeName, nodeConfig] of Object.entries(nodes)) {
+                const tool = nodeConfig.tool || 'no action';
+                html += `
+                    <div class="flow-node">
+                        <div class="node-name">${nodeName}</div>
+                        <div class="node-tool">${tool}</div>
+                    </div>
+                `;
+                
+                if (edges[nodeName]) {
+                    html += `
+                        <div class="flow-arrow">↓</div>
+                    `;
+                }
+            }
+            
+            html += '</div>';
+            flowDiv.innerHTML = html;
+        }
+        
+        async function createWorkflow() {
+            const name = document.getElementById('workflowName').value;
+            const description = document.getElementById('workflowDescription').value;
+            const configText = document.getElementById('graphConfig').value;
+            
+            if (!name || !configText) {
+                alert('Please provide workflow name and configuration');
+                return;
+            }
+            
+            try {
+                const config = JSON.parse(configText);
+                
+                const response = await fetch('/graph/create', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name,
+                        description,
+                        ...config
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentGraphId = data.graph_id;
+                    alert('Workflow created successfully! Graph ID: ' + data.graph_id);
+                    document.getElementById('testBtn').style.display = 'block';
+                } else {
+                    alert('Error: ' + (data.detail || 'Failed to create workflow'));
+                }
+            } catch (error) {
+                alert('Invalid JSON configuration: ' + error.message);
+            }
+        }
+        
+        async function testWorkflow() {
+            if (!currentGraphId) {
+                alert('Please create a workflow first');
+                return;
+            }
+            
+            // Sample code for testing
+            const sampleCode = `def calculate_sum(a, b):
+    # TODO: Add input validation
+    result = a + b
+    return result
+
+def process_data(data):
+    processed = []
+    for item in data:
+        if item > 0:
+            processed.append(item * 2)
+    return processed
+
+def complex_function(x, y, z):
+    if x > 0:
+        if y > 0:
+            if z > 0:
+                return x + y + z
+    return 0`;
+            
+            const initialState = {
+                code: sampleCode,
+                quality_score: 0
+            };
+            
+            try {
+                const response = await fetch('/graph/run', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        graph_id: currentGraphId,
+                        initial_state: initialState
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showResults(data.run_id);
+                    connectWebSocket(data.run_id);
+                } else {
+                    alert('Error: ' + (data.detail || 'Failed to run workflow'));
+                }
+            } catch (error) {
+                alert('Error running workflow: ' + error.message);
+            }
+        }
+        
+        function showResults(runId) {
+            document.getElementById('workflowResults').style.display = 'block';
+            document.getElementById('statusBadge').textContent = 'Running...';
+            document.getElementById('statusBadge').className = 'status-badge status-running';
+            document.getElementById('executionLog').innerHTML = '<div class="log-entry">Starting workflow execution...</div>';
+        }
+        
+        function closeResults() {
+            document.getElementById('workflowResults').style.display = 'none';
+            if (ws) {
+                ws.close();
+            }
+        }
+        
+        function connectWebSocket(runId) {
+            const wsUrl = `ws://${window.location.host}/ws/${runId}`;
+            ws = new WebSocket(wsUrl);
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'progress') {
+                    addLogEntry(data.step, data.state);
+                } else if (data.type === 'completed') {
+                    displayFinalResults(data.state);
+                    document.getElementById('statusBadge').textContent = 'Completed';
+                    document.getElementById('statusBadge').className = 'status-badge status-completed';
+                } else if (data.type === 'error') {
+                    document.getElementById('statusBadge').textContent = 'Failed';
+                    document.getElementById('statusBadge').className = 'status-badge status-failed';
+                    addLogEntry('error', { error: data.error });
+                }
+            };
+            
+            ws.onerror = () => {
+                addLogEntry('error', { error: 'WebSocket connection failed' });
+            };
+        }
+        
+        function addLogEntry(step, state) {
+            const logDiv = document.getElementById('executionLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `
+                <strong>${step}</strong>
+                <pre>${JSON.stringify(state, null, 2)}</pre>
+            `;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function displayFinalResults(state) {
+            lastFinalState = state;
+            const resultsDiv = document.getElementById('resultsContent');
+            resultsDiv.innerHTML = `
+                <div class="result-card">
+                    <h3>📊 Final Results</h3>
+                    <div class="result-metrics">
+                        <div class="metric">
+                            <span class="metric-label">Quality Score:</span>
+                            <span class="metric-value">${state.quality_score || 0}</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Functions Found:</span>
+                            <span class="metric-value">${state.function_count || 0}</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Issues Detected:</span>
+                            <span class="metric-value">${state.issue_count || 0}</span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Complexity Score:</span>
+                            <span class="metric-value">${state.complexity_score || 0}</span>
+                        </div>
+                    </div>
+                    
+                    ${state.suggestions && state.suggestions.length > 0 ? `
+                        <div class="suggestions">
+                            <h4>💡 Suggestions:</h4>
+                            <ul>
+                                ${state.suggestions.map(s => `<li>${s}</li>`).join('')}
+                            </ul>
+                            <button class="btn-secondary" style="margin-top:10px;" onclick="applySuggestions()">Apply Suggestions</button>
+                        </div>
+                    ` : ''}
+                    
+                    ${state.issues && state.issues.length > 0 ? `
+                        <div class="issues">
+                            <h4>⚠️ Issues Found:</h4>
+                            <ul>
+                                ${state.issues.map(i => `<li><strong>${i.type}:</strong> ${i.message}</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function applySuggestions() {
+            if (!lastFinalState || !lastFinalState.suggestions || lastFinalState.suggestions.length === 0) {
+                alert('No suggestions available to apply.');
+                return;
+            }
+
+            const text = lastFinalState.suggestions.join('\n');
+            if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+            }
+
+            addLogEntry('suggestions_applied', { suggestions: lastFinalState.suggestions });
+            alert('Suggestions applied (copied). You can paste them where needed.');
+        }
+        
+        // Load default template on page load
+        loadTemplate('code-review');
+    </script>
+</body>
+</html>

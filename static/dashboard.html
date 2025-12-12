@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - AI Workflow Engine</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="dashboard-body">
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <div class="logo-icon-small">⚡</div>
+                <span class="brand-name">AI Workflow Engine</span>
+            </div>
+            <div class="nav-menu">
+                <a href="/dashboard" class="nav-link active">Dashboard</a>
+                <a href="/workflow" class="nav-link">Create Workflow</a>
+                <div class="user-menu">
+                    <span class="user-name" id="userName"></span>
+                    <button class="btn-secondary" onclick="logout()">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <main class="dashboard-main">
+        <div class="dashboard-container">
+            <div class="hero-splash">
+                <div class="hero-grid">
+                    <div class="hero-left">
+                        <div class="hero-kicker">
+                            <span class="status-dot"></span>
+                            Live workspace
+                        </div>
+                        <h1 class="hero-title">Your guide through the digital jungle, <span id="userGreeting"></span>.</h1>
+                        <p class="hero-copy">Orchestrate, launch, and monitor intelligent workflows with real-time visibility. Keep your graphs sharp, your signals live, and your team in sync.</p>
+                        <div class="hero-cta">
+                            <a href="/workflow" class="btn-primary" style="width:auto;">
+                                <span class="btn-text">Launch a workflow</span>
+                                <span class="btn-icon">↗</span>
+                            </a>
+                            <button class="ghost-button" onclick="loadGraphs()">Refresh data</button>
+                            <span class="pill">New: Live graph stream</span>
+                        </div>
+                    </div>
+                    <div class="hero-panel">
+                        <div class="hero-panel-row">
+                            <span>Workflows</span>
+                            <strong id="heroTotalGraphs">0</strong>
+                        </div>
+                        <div class="hero-panel-row">
+                            <span>Active runs</span>
+                            <strong id="heroActiveRuns">0</strong>
+                        </div>
+                        <div class="hero-panel-row">
+                            <span>Quality score avg</span>
+                            <strong>98%</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-section" style="margin-top:-10px;">
+                <div class="ticker-row">
+                    <span class="ticker-chip">⚡ Stream-ready builders</span>
+                    <span class="ticker-chip">🧠 Code review agents</span>
+                    <span class="ticker-chip">📈 Real-time metrics</span>
+                    <span class="ticker-chip">🛡️ Secure auth in place</span>
+                </div>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">📊</div>
+                    <div class="stat-content">
+                        <h3 id="totalGraphs">0</h3>
+                        <p>Total Workflows</p>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">⚡</div>
+                    <div class="stat-content">
+                        <h3 id="activeRuns">0</h3>
+                        <p>Active Runs</p>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">✓</div>
+                    <div class="stat-content">
+                        <h3 id="completedRuns">0</h3>
+                        <p>Completed</p>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">🎯</div>
+                    <div class="stat-content">
+                        <h3>98%</h3>
+                        <p>Success Rate</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-section">
+                <h2>Signals</h2>
+                <div class="signal-grid">
+                    <div class="signal-card">
+                        <div class="signal-meta">
+                            <span class="status-dot"></span>
+                            Live quality monitor
+                        </div>
+                        <h3>Code Review Agent</h3>
+                        <p class="signal-desc">Tracking complexity and issues in near real time. Suggestions ready for paste.</p>
+                        <div class="mini-metrics">
+                            <span class="mini-metric">Latency: 320ms</span>
+                            <span class="mini-metric">Quality: 98%</span>
+                            <span class="mini-metric">Issues: Low</span>
+                        </div>
+                    </div>
+                    <div class="signal-card">
+                        <div class="signal-meta">
+                            <span class="status-dot"></span>
+                            Execution feed
+                        </div>
+                        <h3>Graph Runs</h3>
+                        <p class="signal-desc">Watching active runs and loopbacks; tune edges before they hit production.</p>
+                        <div class="mini-metrics">
+                            <span class="mini-metric">Active: <span id="signalActiveRuns">0</span></span>
+                            <span class="mini-metric">Today: 0</span>
+                            <span class="mini-metric">Retries: 0</span>
+                        </div>
+                    </div>
+                    <div class="signal-card">
+                        <div class="signal-meta">
+                            <span class="status-dot"></span>
+                            Builders
+                        </div>
+                        <h3>Workflow Library</h3>
+                        <p class="signal-desc">Reusable blueprints for audits, refactors, and onboarding.</p>
+                        <div class="mini-metrics">
+                            <span class="mini-metric">Blueprints: 4</span>
+                            <span class="mini-metric">Templates: 2</span>
+                            <span class="mini-metric">Last update: Now</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="content-section">
+                <h2>Your Workflows</h2>
+                <div id="graphsList" class="graphs-grid">
+                    <div class="loading-spinner">Loading workflows...</div>
+                </div>
+            </div>
+            
+            <div class="content-section">
+                <h2>Quick Start Guide</h2>
+                <div class="guide-cards">
+                    <div class="guide-card">
+                        <div class="guide-number">1</div>
+                        <h3>Create a Workflow</h3>
+                        <p>Define nodes, edges, and conditions for your workflow graph</p>
+                    </div>
+                    <div class="guide-card">
+                        <div class="guide-number">2</div>
+                        <h3>Configure Tools</h3>
+                        <p>Select from built-in tools like code review, analysis, and more</p>
+                    </div>
+                    <div class="guide-card">
+                        <div class="guide-number">3</div>
+                        <h3>Execute & Monitor</h3>
+                        <p>Run your workflow and watch real-time progress updates</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <script>
+        // Check authentication
+        const token = localStorage.getItem('token');
+        const username = localStorage.getItem('username');
+        
+        if (!token || !username) {
+            window.location.href = '/static/login.html';
+        }
+        
+        document.getElementById('userName').textContent = username;
+        document.getElementById('userGreeting').textContent = username;
+        
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            window.location.href = '/static/login.html';
+        }
+        
+        // Load user's graphs
+        async function loadGraphs() {
+            try {
+                const response = await fetch('/graph/list', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    displayGraphs(data.graphs);
+                    document.getElementById('totalGraphs').textContent = data.graphs.length;
+                    document.getElementById('heroTotalGraphs').textContent = data.graphs.length;
+
+                    const activeCount = data.graphs.length;
+                    document.getElementById('activeRuns').textContent = activeCount;
+                    document.getElementById('heroActiveRuns').textContent = activeCount;
+                    const signalActive = document.getElementById('signalActiveRuns');
+                    if (signalActive) signalActive.textContent = activeCount;
+                } else if (response.status === 401) {
+                    logout();
+                }
+            } catch (error) {
+                console.error('Error loading graphs:', error);
+            }
+        }
+        
+        function displayGraphs(graphs) {
+            const container = document.getElementById('graphsList');
+            
+            if (graphs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📋</div>
+                        <h3>No workflows yet</h3>
+                        <p>Create your first workflow to get started</p>
+                        <a href="/workflow" class="btn-primary">Create Workflow</a>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = graphs.map(graph => `
+                <div class="graph-card">
+                    <div class="graph-header">
+                        <h3>${graph.name}</h3>
+                        <span class="graph-badge">Active</span>
+                    </div>
+                    <p class="graph-description">${graph.description || 'No description'}</p>
+                    <div class="graph-meta">
+                        <span class="meta-chip">📅 Created ${new Date(graph.created_at).toLocaleDateString()}</span>
+                        <span class="meta-chip">🆔 ${graph.id.slice(0, 8)}</span>
+                    </div>
+                    <div class="graph-actions">
+                        <button class="btn-outline" onclick="viewGraph('${graph.id}')">View Details</button>
+                        <button class="btn-danger" onclick="deleteGraph('${graph.id}', '${graph.name.replace(/'/g, "\\'")}')">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function viewGraph(graphId) {
+            window.location.href = `/workflow?id=${graphId}`;
+        }
+
+        async function deleteGraph(graphId, graphName) {
+            const confirmDelete = confirm(`Delete workflow "${graphName}"? This cannot be undone.`);
+            if (!confirmDelete) return;
+
+            try {
+                const response = await fetch(`/graph/${graphId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (response.ok) {
+                    await loadGraphs();
+                } else if (response.status === 401) {
+                    logout();
+                } else {
+                    const error = await response.json().catch(() => ({ detail: 'Unable to delete workflow.' }));
+                    alert(error.detail || 'Unable to delete workflow.');
+                }
+            } catch (error) {
+                console.error('Error deleting graph:', error);
+                alert('Error deleting workflow. Please try again.');
+            }
+        }
+        
+        // Load data on page load
+        loadGraphs();
+    </script>
+</body>
+</html>
